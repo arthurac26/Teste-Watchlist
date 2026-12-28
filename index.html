@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draft de Filmes</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--c:#3b82f6}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at top,#27204a,#0b0b12 60%) fixed;color:#f4f2ff;font:15px/1.4 Inter,sans-serif}
+body.m{--c:#f97316}
+main{max-width:620px;margin:auto;padding:18px}
+h1{font:3rem/1 "Bebas Neue",sans-serif;text-align:center;letter-spacing:3px;margin:8px 0 16px}
+input,button{font:inherit;color:inherit;border:1px solid #ffffff22;border-radius:12px;padding:11px 14px;background:#ffffff0d}
+input{width:100%;margin:4px 0}
+button{cursor:pointer}button.on{background:var(--c);font-weight:600}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.glass{background:#ffffff0b;border:1px solid #ffffff1c;border-radius:18px;padding:14px;margin:14px 0}
+#turn{text-align:center;font:1.8rem "Bebas Neue",sans-serif;color:var(--c)}
+.bar{height:6px;background:#ffffff18;border-radius:9px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--c);transition:width .5s}
+#res{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+#res button{padding:4px;font-size:12px}
+img{display:block;border-radius:10px}
+#res img,#res .np{width:100%;aspect-ratio:2/3;object-fit:cover}
+.card{display:flex;gap:14px;border-left:4px solid var(--p);animation:in .5s}
+.card>img,.card>.np{width:92px;height:138px;flex:none}
+.np{display:grid;place-items:center;background:#ffffff14;border-radius:10px;font-size:2rem}
+.card h3{margin:0 0 4px;font-size:1.1rem}
+.icons{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.icons img{width:32px;height:32px}
+small,footer{color:#aaa6c3}footer{font-size:11px;text-align:center}
+@keyframes in{from{opacity:0;transform:translateY(16px)}}
+</style>
+</head>
+<body>
+<main>
+<h1>🎬 Draft de Filmes</h1>
+<div id="setup" class="glass" hidden>
+  <input id="url" placeholder="URL do Realtime Database">
+  <input id="key" placeholder="Chave da API do TMDB (v3)">
+  <button id="save" class="on">Conectar</button>
+</div>
+<div id="app" hidden>
+  <div class="row"><button id="u0">🔵 Arthur</button><button id="u1">🟠 Matheus</button><button id="share">🔗 Convite</button></div>
+  <div class="glass"><div id="turn">Carregando…</div><div class="bar"><i id="bar"></i></div></div>
+  <div id="form" class="glass" hidden><input id="t" type="search" placeholder="Busque um filme e toque em Enter"><div id="res"></div></div>
+  <p id="msg" role="status"></p>
+  <div id="list"></div>
+  <div class="row"><button id="undo">↩ Desfazer última</button></div>
+</div>
+<footer>Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Dados de streaming: JustWatch.</footer>
+</main>
+<script>
+const $=i=>document.getElementById(i),N=['Arthur','Matheus'],ROOM='/draft-am-7k3q9x';
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+let [base,key]=(decodeURIComponent(location.hash.slice(1))||store('cfg')||'|').split('|');
+let me=store('me'),picks=[],last='';me=me===null?null:+me;
+const valid=()=>/^https:\/\/[\w-]+(\.[\w-]+)?\.(firebaseio\.com|firebasedatabase\.app)\/?$/.test(base)&&/^\w{32}$/.test(key);
+const say=s=>$('msg').textContent=s;
+const get=async(u,o)=>{const r=await fetch(u,o);if(!r.ok)throw 0;return r.json()};
+const api=(p,o)=>get(base.replace(/\/$/,'')+ROOM+p+'.json',o);
+const tmdb=(p,q='')=>get('https://api.themoviedb.org/3/'+p+'?language=pt-BR&api_key='+key+q);
+const slot=n=>'/p'+String(n).padStart(2,'0');
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+const pic=(path,w,alt)=>{if(!/^\/[\w.-]+$/.test(path||''))return el('div','🎞','np');const i=el('img');i.src='https://image.tmdb.org/t/p/'+w+path;i.alt=i.title=alt;return i};
+function card(p,k){
+  const c=el('div','','glass card');c.style.setProperty('--p',k%2?'#f97316':'#3b82f6');
+  const d=el('div'),icons=el('div','','icons');
+  (p.providers||[]).forEach(x=>icons.append(pic(x.logo,'w92',x.name)));
+  if(!icons.children.length)icons.append(el('small','Sem streaming por assinatura informado'));
+  d.append(el('h3',p.title+' ('+p.year+')'),el('div','🎥 '+p.director),el('small',[p.genres,p.runtime&&p.runtime+' min',p.rating&&'⭐ '+p.rating].filter(Boolean).join(' · ')),icons,el('small','Escolha #'+(k+1)+' de '+N[k%2]));
+  c.append(pic(p.poster,'w342',p.title),d);return c;
+}
+function draw(){
+  const n=picks.length;
+  N.forEach((_,i)=>$('u'+i).className=me===i?'on':'');
+  document.body.className=(me??n%2)?'m':'';
+  $('turn').textContent=n>=20?'Draft encerrado! 🍿':(me===n%2?'Agora é sua vez!':'Vez de '+N[n%2])+' · '+(n+1)+'/20';
+  $('bar').style.width=n*5+'%';
+  $('form').hidden=n>=20||me!==n%2;
+  $('undo').hidden=!n;
+  $('list').replaceChildren(...picks.map(card).reverse());
+}
+async function load(){
+  try{
+    const data=await api('')||{},s=JSON.stringify(data);
+    if(s!==last){last=s;picks=Object.keys(data).sort().map(k=>data[k]);draw()}
+    return true;
+  }catch(e){say('Sem conexão com o banco. Confira a URL e as regras.');return false}
+}
+async function choose(id){
+  if(!await load()||picks.length>=20||me!==picks.length%2)return;
+  if(picks.some(p=>p.id===id))return say('Esse filme já foi escolhido.');
+  try{
+    say('Salvando…');
+    const m=await tmdb('movie/'+id,'&append_to_response=credits,watch/providers');
+    const p={id,title:m.title,poster:m.poster_path,year:(m.release_date||'').slice(0,4),
+      director:m.credits.crew.filter(c=>c.job==='Director').map(c=>c.name).join(', '),
+      genres:m.genres.slice(0,2).map(g=>g.name).join(', '),runtime:m.runtime,rating:m.vote_average?m.vote_average.toFixed(1):'',
+      providers:(m['watch/providers'].results.BR?.flatrate||[]).map(x=>({name:x.provider_name,logo:x.logo_path}))};
+    await api(slot(picks.length+1),{method:'PUT',body:JSON.stringify(p)});
+    $('t').value='';$('res').replaceChildren();say('');await load();
+  }catch(e){say('Não salvou. Tente de novo.')}
+}
+let busy=false;
+$('t').onkeydown=async e=>{
+  if(e.key!=='Enter'||!$('t').value.trim())return;
+  try{
+    const r=await tmdb('search/movie','&query='+encodeURIComponent($('t').value));
+    say(r.results.length?'Toque no filme certo.':'Nada encontrado.');
+    $('res').replaceChildren(...r.results.slice(0,6).map(m=>{
+      const b=el('button');b.append(pic(m.poster_path,'w185',m.title),el('div',m.title+' ('+(m.release_date||'').slice(0,4)+')'));
+      b.onclick=async()=>{if(busy)return;busy=true;await choose(m.id);busy=false};return b;
+    }));
+  }catch(x){say('A busca falhou. Confira a chave do TMDB.')}
+};
+N.forEach((_,i)=>$('u'+i).onclick=()=>{me=i;store('me',i);draw()});
+$('share').onclick=()=>{const l=location.origin+location.pathname+'#'+encodeURIComponent(base+'|'+key);navigator.clipboard.writeText(l).then(()=>say('Convite copiado!'),()=>prompt('Copie:',l))};
+$('undo').onclick=async()=>{if(confirm('Apagar a última escolha?')){try{await api(slot(picks.length),{method:'DELETE'});await load()}catch(e){say('Não apagou.')}}};
+function start(){store('cfg',base+'|'+key);$('setup').hidden=true;$('app').hidden=false;load();setInterval(load,3000)}
+$('save').onclick=()=>{base=$('url').value.trim();key=$('key').value.trim();valid()?start():alert('Confira a URL e a chave.')};
+if(valid())start();else{$('setup').hidden=false;$('url').value=base||'';$('key').value=key||''}
+</script>
+</body>
+</html>
